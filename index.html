@@ -62,7 +62,7 @@
   <button onclick="doAuth('login')">دخول</button>
   <button onclick="doAuth('signup')" style="background:#334155;color:#fff">إنشاء حساب جديد</button>
   
-  <div id="autherr" style="color:#f87171;font-size:0.85rem;text-align:center"></div>
+  <div class="oauth"><button onclick="oauth('github')">GitHub</button></div><div id="autherr" style="color:#f87171;font-size:0.85rem;text-align:center"></div>
 </div>
 <div id="chat"></div>
 <footer>
@@ -73,6 +73,23 @@
 let token = localStorage.getItem('zb_token') || '';
 let uid = localStorage.getItem('zb_uid') || '';
 let uemail = localStorage.getItem('zb_email') || '';
+if (location.hash.includes('access_token=')) {
+  const p = new URLSearchParams(location.hash.substring(1));
+  const at = p.get('access_token');
+  if (at) {
+    try {
+      const pl = JSON.parse(atob(at.split('.')[1]));
+      token = at;
+      uid = pl.sub;
+      uemail = pl.email || (pl.user_metadata && pl.user_metadata.user_name) || 'GitHub User';
+      localStorage.setItem('zb_token', token);
+      localStorage.setItem('zb_uid', uid);
+      localStorage.setItem('zb_email', uemail);
+      history.replaceState(null, '', location.pathname);
+    } catch(e) {}
+  }
+}
+
 const chat = document.getElementById('chat'), inp = document.getElementById('inp');
 inp.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 
