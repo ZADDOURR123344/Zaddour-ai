@@ -32,7 +32,9 @@ def sb_hist(tok, limit=10):
 
 def route(t):
     try:
+        print("[ROUTE] classifying...", flush=True)
         r = llm.chat([{"role":"system","content":ROUTER},{"role":"user","content":t}], 0)
+        print("[ROUTE] done", flush=True)
         return json.loads(r[r.find("{"):r.rfind("}")+1])
     except:
         if "ارسم" in t or "صورة" in t: return {"intent":"image","lang":"ar","img_prompt":t,"run":False}
@@ -117,16 +119,19 @@ class H(BaseHTTPRequestHandler):
                 if not tok: return self.j(401, {"error": "no token"})
                 return self.j(200, {"messages": sb_hist(tok, 20)})
             if self.path == "/api/chat":
+                print("[REQ /api/chat]", flush=True)
                 m = (d.get("message") or "").strip()
                 if not m: return self.j(400, {"error": "empty"})
                 return self.j(200, process(m, d.get("token"), d.get("user_id")))
             self.j(404, {"error": "not found"})
         except Exception as e:
+            print("[ERR POST]", repr(e), flush=True)
             self.j(500, {"error": str(e)})
 
     def log_message(self, *a):
         pass
 
 if __name__ == "__main__":
-    print("Zaddour AI v3 running: http://localhost:7860")
+    print("Zaddour AI v3 running on port", os.getenv("PORT","7860"), flush=True)
+    print("API_KEY prefix:", str(getattr(config,"API_KEY",""))[:6], "len:", len(str(getattr(config,"API_KEY",""))), flush=True)
     ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "7860"))), H).serve_forever()
