@@ -128,5 +128,5 @@ class H(BaseHTTPRequestHandler):
         pass
 
 if __name__ == "__main__":
-    print("Zaddour AI v3 running: http://localhost:8000")
-    ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8000"))), H).serve_forever()
+    print("Zaddour AI v3 running: http://localhost:7860")
+    ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "7860"))), H).serve_forever()
