@@ -1,4 +1,4 @@
-import json, os, urllib.parse, requests
+import json, os, urllib.parse, requests, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config, llm, supabase_config as sb
 from core import loop
@@ -17,18 +17,20 @@ def sb_login(e, p):
     return r.status_code, r.json()
 
 def sb_save(uid, tok, role, content, chat_id="default"):
-    try:
-        requests.post(sb.SUPABASE_URL+"/rest/v1/messages", headers={**sh(tok),"Prefer":"return=minimal"},
-            json={"user_id":uid,"role":role,"content":content[:4000],"chat_id":str(chat_id)[:64]}, timeout=15)
-    except Exception as e: print("[SB SAVE]", repr(e), flush=True)
+    def _go():
+        try:
+            requests.post(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages", headers={**sh(tok),"Prefer":"return=minimal"},
+                json={"user_id":uid,"role":role,"content":content[:4000],"chat_id":str(chat_id)[:64]}, timeout=4)
+        except Exception as e: print("[SB SAVE]", repr(e), flush=True)
+    threading.Thread(target=_go, daemon=True).start()
 
-def sb_hist(tok, limit=20, chat_id="default"):
+def sb_hist(tok, limit=6, chat_id="default"):
     try:
         cid = urllib.parse.quote(str(chat_id))
-        url = sb.SUPABASE_URL+"/rest/v1/messages?select=role,content&chat_id=eq."+cid+"&order=created_at.desc&limit=%d"%limit
-        r = requests.get(url, headers=sh(tok), timeout=15)
+        u = sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages?select=role,content&chat_id=eq."+cid+"&order=created_at.desc&limit=%d"%limit
+        r = requests.get(u, headers=sh(tok), timeout=4)
         if r.status_code == 400:
-            r = requests.get(sb.SUPABASE_URL+"/rest/v1/messages?select=role,content&order=created_at.desc&limit=%d"%limit, headers=sh(tok), timeout=15)
+            r = requests.get(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages?select=role,content&order=created_at.desc&limit=%d"%limit, headers=sh(tok), timeout=4)
         if r.status_code == 200: return list(reversed(r.json()))
     except Exception as e: print("[SB HIST]", repr(e), flush=True)
     return []
@@ -51,7 +53,11 @@ def process(t, tok, uid, chat_id="default"):
     hist = sb_hist(tok, 10, chat_id) if tok else []
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist if h.get("role") in ("user","assistant")]
     msgs.append({"role": "user", "content": t})
-    res = loop.run(msgs)
+    try:
+        res = loop.run(msgs, max_steps=3)
+    except Exception as e:
+        print("[LOOP ERR]", repr(e), flush=True)
+        return {"reply": "عذراً حدث خطأ مؤقت: " + str(e)[:120], "image_url": None, "intent": "error", "lang": "auto", "steps": 1}
     reply = res.get("content") or ""
     img = extract_img(res.get("tool_log"), reply)
     if tok and uid:
