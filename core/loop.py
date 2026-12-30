@@ -30,10 +30,13 @@ def run(messages, max_steps=6, temperature=0.5):
             msgs.append({"role": m["role"], "content": m["content"]})
     log = []
     for step in range(1, max_steps + 1):
+        print("[LOOP] step", step, flush=True)
+        print("[LOOP] calling LLM", flush=True)
         resp = llm.chat_completion(msgs, tools=schemas(), temperature=temperature)
         msg = resp["choices"][0]["message"]
         content = msg.get("content") or ""
         calls = msg.get("tool_calls") or parse_xml(content)
+        print("[LOOP] calls:", len(calls), flush=True)
         if not calls:
             return {"content": content, "steps": step, "tool_log": log}
         if "<tool_call>" in content:

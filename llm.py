@@ -6,7 +6,9 @@ def _headers():
 def chat(messages, temperature=0.7, model=None):
     url = config.BASE_URL.rstrip("/") + "/chat/completions"
     p = {"model": model or config.MODEL, "messages": messages, "temperature": temperature}
+    print("[LLM] sending", len(messages), "msgs", flush=True)
     r = requests.post(url, headers=_headers(), json=p, timeout=config.TIMEOUT)
+    print("[LLM] got", r.status_code, flush=True)
     if r.status_code != 200:
         raise RuntimeError("HTTP %s: %s" % (r.status_code, r.text[:200]))
     return r.json()["choices"][0]["message"]["content"]
@@ -16,7 +18,9 @@ def chat_completion(messages, tools=None, temperature=0.5, model=None):
     p = {"model": model or config.MODEL, "messages": messages, "temperature": temperature}
     if tools:
         p["tools"] = tools
+    print("[LLM] sending", len(messages), "msgs", flush=True)
     r = requests.post(url, headers=_headers(), json=p, timeout=config.TIMEOUT)
+    print("[LLM] got", r.status_code, flush=True)
     if r.status_code == 200:
         return r.json()
     if r.status_code == 400 and "tool_use_failed" in r.text:
