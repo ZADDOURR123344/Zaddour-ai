@@ -1,4 +1,8 @@
-import json, os, urllib.parse, requests, threading, threading
+import json, os, socket, urllib.parse, requests, threading
+socket.setdefaulttimeout(3)
+try:
+ import urllib3.util.connection as c; c.allowed_gai_family=lambda: socket.AF_INET
+except: pass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config, llm, supabase_config as sb
 from core import loop
@@ -17,6 +21,10 @@ def sb_login(e, p):
     return r.status_code, r.json()
 
 def sb_save(uid, tok, role, content, chat_id="default"):
+    threading.Thread(target=lambda: sb_save_sync(uid, tok, role, content, chat_id), daemon=True).start()
+def sb_save_sync(uid, tok, role, content, chat_id="default"):
+    threading.Thread(target=lambda: sb_save_sync(uid, tok, role, content, chat_id), daemon=True).start()
+def sb_save_sync(uid, tok, role, content, chat_id="default"):
     def _go():
         try:
             requests.post(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages",
