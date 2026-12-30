@@ -1,4 +1,4 @@
-import json, os, urllib.parse, requests, threading
+import json, os, urllib.parse, requests, threading, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config, llm, supabase_config as sb
 from core import loop
@@ -19,21 +19,31 @@ def sb_login(e, p):
 def sb_save(uid, tok, role, content, chat_id="default"):
     def _go():
         try:
-            requests.post(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages", headers={**sh(tok),"Prefer":"return=minimal"},
-                json={"user_id":uid,"role":role,"content":content[:4000],"chat_id":str(chat_id)[:64]}, timeout=4)
-        except Exception as e: print("[SB SAVE]", repr(e), flush=True)
+            requests.post(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages",
+                headers={**sh(tok), "Prefer":"return=minimal"},
+                json={"user_id":uid,"role":role,"content":content[:4000],"chat_id":str(chat_id)[:64]},
+                timeout=3)
+        except Exception as e:
+            print("[SB SAVE]", repr(e), flush=True)
     threading.Thread(target=_go, daemon=True).start()
 
 def sb_hist(tok, limit=6, chat_id="default"):
-    try:
-        cid = urllib.parse.quote(str(chat_id))
-        u = sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages?select=role,content&chat_id=eq."+cid+"&order=created_at.desc&limit=%d"%limit
-        r = requests.get(u, headers=sh(tok), timeout=4)
-        if r.status_code == 400:
-            r = requests.get(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages?select=role,content&order=created_at.desc&limit=%d"%limit, headers=sh(tok), timeout=4)
-        if r.status_code == 200: return list(reversed(r.json()))
-    except Exception as e: print("[SB HIST]", repr(e), flush=True)
-    return []
+    res = []
+    def _go():
+        try:
+            cid = urllib.parse.quote(str(chat_id))
+            u = sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages?select=role,content&chat_id=eq."+cid+"&order=created_at.desc&limit=%d"%limit
+            r = requests.get(u, headers=sh(tok), timeout=3)
+            if r.status_code == 400:
+                r = requests.get(sb.SUPABASE_URL.rstrip("/")+"/rest/v1/messages?select=role,content&order=created_at.desc&limit=%d"%limit, headers=sh(tok), timeout=3)
+            if r.status_code == 200:
+                res.extend(list(reversed(r.json())))
+        except Exception as e:
+            print("[SB HIST]", repr(e), flush=True)
+    t = threading.Thread(target=_go, daemon=True)
+    t.start()
+    t.join(1.2)
+    return res
 
 def extract_img(tool_log, text=""):
     for t in tool_log or []:
@@ -50,6 +60,7 @@ def extract_img(tool_log, text=""):
     return None
 
 def process(t, tok, uid, chat_id="default"):
+    print("[PROC] start", flush=True)
     hist = sb_hist(tok, 10, chat_id) if tok else []
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist if h.get("role") in ("user","assistant")]
     msgs.append({"role": "user", "content": t})
@@ -63,6 +74,7 @@ def process(t, tok, uid, chat_id="default"):
     if tok and uid:
         sb_save(uid, tok, "user", t, chat_id)
         sb_save(uid, tok, "assistant", reply + ("\n" + img if img else ""), chat_id)
+    print("[PROC] done", flush=True)
     return {"reply": reply, "image_url": img, "intent": "agent", "lang": "auto", "steps": res.get("steps",1)}
 
 class H(BaseHTTPRequestHandler):
