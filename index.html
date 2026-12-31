@@ -168,7 +168,8 @@ async function send(){
   document.getElementById('btn').disabled = true;
   const loading = add('bot', 'Zaddour AI', 'جاري التفكير...');
   try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({message: text, token, user_id: uid}) });
+    const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 25000);
+    const r = await fetch('/api/chat', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({message: text, token, user_id: uid}), signal: ctrl.signal }).finally(() => clearTimeout(to));
     const data = await r.json(); loading.remove();
     let out = md(data.reply || data.error || 'لا يوجد رد');
     if (data.image_url) out += '<img src="'+data.image_url+'" alt="Zaddour AI">';
@@ -178,5 +179,6 @@ async function send(){
 }
 if (token && uid) enterChat();
 </script>
+<script>if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()));}</script>
 </body>
 </html>

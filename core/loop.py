@@ -23,7 +23,7 @@ def _short(x):
     s = json.dumps(x, ensure_ascii=False)
     return s if len(s) <= 3000 else s[:3000] + "..."
 
-def run(messages, max_steps=6, temperature=0.5):
+def run(messages, max_steps=2, temperature=0.5):
     msgs = [{"role": "system", "content": SYSTEM}]
     for m in messages:
         if m.get("role") in ("user", "assistant"):
@@ -32,7 +32,11 @@ def run(messages, max_steps=6, temperature=0.5):
     for step in range(1, max_steps + 1):
         print("[LOOP] step", step, flush=True)
         print("[LOOP] calling LLM", flush=True)
-        resp = llm.chat_completion(msgs, tools=schemas(), temperature=temperature)
+        try:
+            resp = llm.chat_completion(msgs, tools=schemas(), temperature=temperature)
+        except Exception as e:
+            print("[LOOP FALLBACK ERR]", repr(e), flush=True)
+            return {"content": llm.chat([m for m in msgs if m.get("role") in ("system","user","assistant") and not m.get("tool_calls")]), "steps": step, "tool_log": log}
         msg = resp["choices"][0]["message"]
         content = msg.get("content") or ""
         calls = msg.get("tool_calls") or parse_xml(content)
@@ -48,4 +52,8 @@ def run(messages, max_steps=6, temperature=0.5):
             res = execute(fn, raw)
             log.append({"step": step, "tool": fn, "args": raw, "result": _short(res)})
             msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": _short(res)})
-    return {"content": "Max steps reached.", "steps": max_steps, "tool_log": log}
+    try:
+        fb = llm.chat([m for m in msgs if m.get("role") in ("system","user","assistant") and not m.get("tool_calls")])
+    except Exception as e:
+        fb = "عذراً، حدث خطأ مؤقت."
+    return {"content": fb, "steps": max_steps, "tool_log": log} # FALLBACK_CHAT
