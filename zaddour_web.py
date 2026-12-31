@@ -55,6 +55,13 @@ def extract_img(tool_log, text=""):
             if "image.pollinations.ai" in w: return w.strip("()[]<>`\"'")
     return None
 
+# SAFE_NONBLOCKING_STUBS
+def sb_save(*a, **k):
+    return None
+
+def sb_hist(*a, **k):
+    return []
+
 def process(t, tok, uid, chat_id="default"):
     print("[PROC] start", flush=True)
     hist = sb_hist(tok, 10, chat_id) if tok else []
