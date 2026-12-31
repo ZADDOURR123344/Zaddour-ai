@@ -1,4 +1,4 @@
-import json, os, socket, urllib.parse, requests, threading
+import threading, json, os, socket, urllib.parse, requests, threading
 socket.setdefaulttimeout(3)
 try:
  import urllib3.util.connection as c; c.allowed_gai_family=lambda: socket.AF_INET
@@ -20,7 +20,7 @@ def sb_login(e, p):
     r = requests.post(sb.SUPABASE_URL+"/auth/v1/token?grant_type=password", headers=sh(), json={"email":e,"password":p}, timeout=20)
     return r.status_code, r.json()
 
-def sb_save(uid, tok, role, content, chat_id="default"):
+def sb_save_sync(uid, tok, role, content, chat_id="default"):
     threading.Thread(target=lambda: sb_save_sync(uid, tok, role, content, chat_id), daemon=True).start()
 def sb_save_sync(uid, tok, role, content, chat_id="default"):
     threading.Thread(target=lambda: sb_save_sync(uid, tok, role, content, chat_id), daemon=True).start()
@@ -67,9 +67,12 @@ def extract_img(tool_log, text=""):
             if "image.pollinations.ai" in w: return w.strip("()[]<>`\"'")
     return None
 
+def sb_save(*a, **k):
+    threading.Thread(target=lambda: sb_save_sync(*a, **k), daemon=True).start()
+
 def process(t, tok, uid, chat_id="default"):
     print("[PROC] start", flush=True)
-    hist = sb_hist(tok, 10, chat_id) if tok else []
+    hist = []
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist if h.get("role") in ("user","assistant")]
     msgs.append({"role": "user", "content": t})
     try:
